@@ -1,0 +1,173 @@
+# ═══════════════════════════════════════════════════════════════
+# SentinelOS Lab — Fault Catalog
+# Used by the Chaos Engine to inject & heal faults
+# ═══════════════════════════════════════════════════════════════
+
+# Intensity profiles — how often faults are injected
+intensity:
+  low:
+    inject_interval_seconds: 120
+    heal_interval_seconds: 60
+    max_concurrent_faults: 1
+  medium:
+    inject_interval_seconds: 60
+    heal_interval_seconds: 90
+    max_concurrent_faults: 3
+  high:
+    inject_interval_seconds: 30
+    heal_interval_seconds: 120
+    max_concurrent_faults: 5
+
+# Target services
+targets:
+  all_services: &all_services
+    - store-api
+    - cart-service
+    - checkout-service
+    - payment-service
+  db_services: &db_services
+    - store-api
+    - checkout-service
+    - payment-service
+  kafka_services: &kafka_services
+    - checkout-service
+    - payment-service
+
+# Fault definitions
+faults:
+  latency-inject:
+    description: "Inject artificial latency into service requests"
+    env_var: LATENCY_MS
+    targets: *all_services
+    values:
+      low: 500
+      medium: 2000
+      high: 5000
+    heal_value: "0"
+    weight: { low: 3, medium: 5, high: 4 }
+    severity: medium
+
+  error-rate:
+    description: "Inject random HTTP 500 errors"
+    env_var: ERROR_RATE
+    targets: *all_services
+    values:
+      low: 0.05
+      medium: 0.15
+      high: 0.40
+    heal_value: "0.0"
+    weight: { low: 3, medium: 5, high: 4 }
+    severity: medium
+
+  db-failure:
+    description: "Simulate database connection failure"
+    env_var: FAIL_DB
+    targets: *db_services
+    values:
+      low: true
+      medium: true
+      high: true
+    heal_value: "false"
+    weight: { low: 1, medium: 2, high: 3 }
+    severity: critical
+
+  redis-failure:
+    description: "Simulate Redis connection failure"
+    env_var: FAIL_REDIS
+    targets:
+      - cart-service
+    values:
+      low: true
+      medium: true
+      high: true
+    heal_value: "false"
+    weight: { low: 1, medium: 2, high: 3 }
+    severity: critical
+
+  kafka-failure:
+    description: "Simulate Kafka/Redpanda connection failure"
+    env_var: FAIL_KAFKA
+    targets: *kafka_services
+    values:
+      low: true
+      medium: true
+      high: true
+    heal_value: "false"
+    weight: { low: 1, medium: 2, high: 2 }
+    severity: critical
+
+  pod-kill:
+    description: "Delete a pod to simulate crash (K8s auto-recreates)"
+    method: kubectl_delete_pod
+    targets: *all_services
+    values:
+      low: true
+      medium: true
+      high: true
+    heal_value: null  # K8s handles it
+    weight: { low: 1, medium: 2, high: 3 }
+    severity: high
+
+  resource-pressure:
+    description: "Set tight memory limits to cause OOMKill"
+    method: kubectl_set_resources
+    targets: *all_services
+    values:
+      low: "48Mi"
+      medium: "32Mi"
+      high: "24Mi"
+    heal_value: "128Mi"
+    weight: { low: 1, medium: 2, high: 2 }
+    severity: medium
+
+  payment-decline-spike:
+    description: "Spike payment decline rate"
+    env_var: PAYMENT_FAILURE_RATE
+    targets:
+      - payment-service
+    values:
+      low: 0.20
+      medium: 0.50
+      high: 0.80
+    heal_value: "0.05"
+    weight: { low: 2, medium: 3, high: 2 }
+    severity: warning
+
+  replica-scale-down:
+    description: "Scale deployment to 0 replicas (service outage)"
+    method: kubectl_scale
+    targets: *all_services
+    values:
+      low: 0
+      medium: 0
+      high: 0
+    heal_value: 1
+    weight: { low: 0, medium: 1, high: 2 }
+    severity: critical
+
+# Cascading failure scenarios (multi-fault sequences)
+scenarios:
+  redis-cascade:
+    description: "Kill Redis → cart-service fails → checkout-service errors spike"
+    steps:
+      - fault: redis-failure
+        target: cart-service
+        delay_seconds: 0
+      - fault: error-rate
+        target: checkout-service
+        delay_seconds: 30
+    severity: critical
+
+  database-cascade:
+    description: "Kill DB → store-api, checkout, payment all fail"
+    steps:
+      - fault: db-failure
+        target: store-api
+        delay_seconds: 0
+      - fault: db-failure
+        target: checkout-service
+        delay_seconds: 5
+      - fault: db-failure
+        target: payment-service
+        delay_seconds: 10
+    severity: critical

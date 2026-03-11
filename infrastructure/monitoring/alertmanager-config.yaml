@@ -29,14 +29,9 @@ data:
     receivers:
       - name: sentinelos-webhook
         webhook_configs:
-          # SentinelOS PagerDuty-compatible webhook endpoint
-          # In minikube, the sentinelos namespace service is reachable cross-namespace
-          - url: 'http://sentinelos-api.sentinelos.svc.cluster.local:8000/ingest/pagerduty/webhook'
+          # SentinelOS Alertmanager webhook endpoint (cross-namespace DNS)
+          - url: 'http://sentinel-core.sentinelos.svc.cluster.local:8000/ingest/alertmanager/webhook'
             send_resolved: true
-            http_config:
-              basic_auth:
-                username: sentinel
-                password: sentinel
 
     inhibit_rules:
       - source_match:
