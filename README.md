@@ -57,23 +57,35 @@ This lab creates a fully containerized e-commerce platform that SentinelOS monit
 ```bash
 # Prerequisites: docker, minikube, kubectl, helm
 
-# Bootstrap the entire lab
+# Bootstrap the entire lab (includes auto port-forwards)
 sentinel lab up
+# OR
+make up
 
 # Check everything is running
 sentinel lab status
 
-# Browse the storefront
-open http://localhost:8080
+# If port-forwards died, restart them
+make port-forward
+
+# Access points:
+#   🛍  Storefront:       http://localhost:8080
+#   📊 Grafana:           http://localhost:3001  (admin / sentinelos)
+#   📈 Prometheus:        http://localhost:9090
+#   🧠 SentinelOS API:   http://localhost:8000/health
+#   🖥  SentinelOS Web:   http://localhost:8080
 
 # Start random chaos
 sentinel lab chaos start --intensity medium
 
 # Watch SentinelOS detect and respond
-open http://localhost:3000
+open http://localhost:8080
 
 # Stop chaos
 sentinel lab chaos stop
+
+# Stop port-forwards
+make port-forward-stop
 
 # Tear down
 sentinel lab down

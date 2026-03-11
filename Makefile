@@ -1,4 +1,4 @@
-.PHONY: up down build status chaos-on chaos-off logs heal-all clean help
+.PHONY: up down build status chaos-on chaos-off logs heal-all clean help port-forward port-forward-stop
 
 PROFILE ?= sentinelos-lab
 
@@ -63,12 +63,31 @@ logs: ## Tail logs from all e-commerce services
 storefront: ## Open the storefront in browser
 	minikube -p $(PROFILE) service web-storefront -n ecommerce
 
-grafana: ## Port-forward Grafana to localhost:3000
-	@echo "🔗 Grafana at http://localhost:3000  (admin / sentinelos)"
-	kubectl --context=$(PROFILE) -n monitoring port-forward svc/grafana 3000:3000
+grafana: ## Port-forward Grafana to localhost:3001
+	@echo "🔗 Grafana at http://localhost:3001  (admin / sentinelos)"
+	kubectl --context=$(PROFILE) -n monitoring port-forward svc/grafana 3001:3000
 
 prometheus: ## Port-forward Prometheus to localhost:9090
 	kubectl --context=$(PROFILE) -n monitoring port-forward svc/prometheus 9090:9090
+
+port-forward: ## Start all port-forwards in background (Grafana, Prometheus, SentinelOS)
+	@echo "Starting port-forwards..."
+	@kubectl --context=$(PROFILE) -n monitoring port-forward svc/grafana 3001:3000 &>/dev/null &
+	@kubectl --context=$(PROFILE) -n monitoring port-forward svc/prometheus 9090:9090 &>/dev/null &
+	@kubectl --context=$(PROFILE) -n sentinelos port-forward svc/sentinel-core 8000:8000 &>/dev/null 2>&1 &
+	@kubectl --context=$(PROFILE) -n sentinelos port-forward svc/sentinel-web 8080:3000 &>/dev/null 2>&1 &
+	@sleep 2
+	@echo ""
+	@echo "  📊 Grafana:         http://localhost:3001  (admin / sentinelos)"
+	@echo "  📈 Prometheus:      http://localhost:9090"
+	@echo "  🧠 SentinelOS API:  http://localhost:8000/health"
+	@echo "  🖥  SentinelOS Web:  http://localhost:8080"
+	@echo ""
+	@echo "  Stop with: make port-forward-stop"
+
+port-forward-stop: ## Kill all kubectl port-forward processes
+	@pkill -f "kubectl.*port-forward" 2>/dev/null || true
+	@echo "🛑 All port-forwards stopped"
 
 clean: ## Remove all sentinelos-lab Docker images from minikube
 	@eval $$(minikube -p $(PROFILE) docker-env) && \

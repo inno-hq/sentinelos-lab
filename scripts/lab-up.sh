@@ -153,14 +153,30 @@ STOREFRONT_URL=$(minikube -p "$PROFILE" service web-storefront -n ecommerce --ur
 echo "║  🛍  Storefront:    $STOREFRONT_URL"
 
 echo "║                                                          ║"
-echo "║  📊 Grafana:        kubectl -n monitoring port-forward   ║"
-echo "║                     svc/grafana 3000:3000                ║"
-echo "║     Login:          admin / sentinelos                   ║"
+echo "║  Starting port-forwards...                               ║"
 echo "║                                                          ║"
-echo "║  🔥 Start Chaos:    kubectl -n ecommerce scale           ║"
-echo "║                     deploy/chaos-engine --replicas=1     ║"
+
+# Start background port-forwards for Grafana, Prometheus, and SentinelOS
+kubectl --context="$PROFILE" -n monitoring port-forward svc/grafana 3001:3000 &>/dev/null &
+GRAFANA_PID=$!
+kubectl --context="$PROFILE" -n monitoring port-forward svc/prometheus 9090:9090 &>/dev/null &
+PROM_PID=$!
+kubectl --context="$PROFILE" -n sentinelos port-forward svc/sentinel-core 8000:8000 &>/dev/null 2>&1 &
+CORE_PID=$!
+kubectl --context="$PROFILE" -n sentinelos port-forward svc/sentinel-web 8080:3000 &>/dev/null 2>&1 &
+WEB_PID=$!
+sleep 2
+
+echo "║  📊 Grafana:         http://localhost:3001               ║"
+echo "║     Login:           admin / sentinelos                  ║"
+echo "║  📈 Prometheus:      http://localhost:9090               ║"
+echo "║  🧠 SentinelOS API:  http://localhost:8000/health        ║"
+echo "║  🖥  SentinelOS Web:  http://localhost:8080               ║"
 echo "║                                                          ║"
-echo "║  Or use CLI:        sentinel lab chaos start             ║"
+echo "║  🔥 Start Chaos:    sentinel lab chaos start             ║"
+echo "║                                                          ║"
+echo "║  To stop port-forwards:  kill $GRAFANA_PID $PROM_PID $CORE_PID $WEB_PID"
+echo "║  Or just:  make port-forward-stop                        ║"
 echo "║                                                          ║"
 echo "╚══════════════════════════════════════════════════════════╝"
 echo ""
