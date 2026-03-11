@@ -70,6 +70,13 @@ kubectl --context="$PROFILE" -n ecommerce wait --for=condition=ready pod -l app=
 kubectl --context="$PROFILE" -n ecommerce wait --for=condition=ready pod -l app=lab-redpanda --timeout=120s || true
 echo "   Infrastructure ready ✅"
 
+# Create Kafka topics (Redpanda doesn't auto-create)
+echo "   → Creating Kafka topics..."
+kubectl --context="$PROFILE" -n ecommerce exec deploy/lab-redpanda -- \
+    rpk topic create order.created order.completed payment.processed \
+    --brokers localhost:9092 2>/dev/null || true
+echo "   Kafka topics created ✅"
+
 # ── Step 5: Deploy Monitoring ───────────────────────────────────
 echo ""
 echo "📊 Step 5/7: Deploying monitoring stack..."

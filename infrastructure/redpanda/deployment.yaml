@@ -26,7 +26,7 @@ spec:
             - redpanda
             - start
             - --smp=1
-            - --memory=128M
+            - --memory=192M
             - --overprovisioned
             - --kafka-addr=0.0.0.0:9092
             - --advertise-kafka-addr=lab-redpanda:9092
@@ -43,10 +43,10 @@ spec:
               containerPort: 8082
           resources:
             requests:
-              memory: "128Mi"
+              memory: "192Mi"
               cpu: "100m"
             limits:
-              memory: "256Mi"
+              memory: "384Mi"
               cpu: "300m"
           readinessProbe:
             httpGet:
