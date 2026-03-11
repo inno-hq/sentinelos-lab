@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SentinelOS Lab — E-Commerce Store</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .toast { animation: slideIn 0.3s ease-out, fadeOut 0.5s ease-in 2.5s forwards; }
+        @keyframes slideIn { from { transform: translateX(100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+        @keyframes fadeOut { from { opacity: 1; } to { opacity: 0; } }
+        .cart-badge { animation: pop 0.3s ease-out; }
+        @keyframes pop { 0% { transform: scale(0.5); } 70% { transform: scale(1.2); } 100% { transform: scale(1); } }
+        .skeleton { background: linear-gradient(90deg, #f0f0f0 25%, #e0e0e0 50%, #f0f0f0 75%); background-size: 200% 100%; animation: shimmer 1.5s infinite; }
+        @keyframes shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+    <!-- Nav -->
+    <nav class="bg-gray-900 text-white sticky top-0 z-50 shadow-lg">
+        <div class="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <div class="w-8 h-8 bg-blue-500 rounded-lg flex items-center justify-center font-bold text-sm">S</div>
+                <span class="text-xl font-bold">SentinelShop</span>
+                <span class="text-xs bg-orange-500 px-2 py-0.5 rounded-full font-medium">LAB</span>
+            </div>
+            <div class="flex-1 max-w-xl mx-8">
+                <div class="relative">
+                    <input type="text" id="searchInput" placeholder="Search products..."
+                        class="w-full rounded-lg px-4 py-2 text-gray-900 focus:ring-2 focus:ring-blue-500 outline-none" />
+                    <button onclick="searchProducts()" class="absolute right-2 top-1/2 -translate-y-1/2 text-gray-500 hover:text-blue-500">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+                    </button>
+                </div>
+            </div>
+            <div class="flex items-center gap-4">
+                <div id="statusIndicator" class="flex items-center gap-1.5">
+                    <span class="w-2 h-2 rounded-full bg-green-400 animate-pulse"></span>
+                    <span class="text-xs text-gray-300">All Systems OK</span>
+                </div>
+                <button onclick="toggleCart()" class="relative p-2 hover:bg-gray-700 rounded-lg transition">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 100 4 2 2 0 000-4z"/></svg>
+                    <span id="cartBadge" class="hidden absolute -top-1 -right-1 bg-blue-500 text-white text-xs rounded-full w-5 h-5 flex items-center justify-center cart-badge">0</span>
+                </button>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Status Banner -->
+    <div id="errorBanner" class="hidden bg-red-600 text-white text-center py-2 text-sm">
+        <span id="errorBannerText"></span>
+    </div>
+
+    <!-- Main Content -->
+    <div class="max-w-7xl mx-auto px-4 py-8 flex gap-8">
+        <!-- Product Grid -->
+        <div class="flex-1">
+            <div class="flex items-center justify-between mb-6">
+                <h1 class="text-2xl font-bold text-gray-900" id="pageTitle">All Products</h1>
+                <div class="flex gap-2">
+                    <button onclick="filterCategory('')" class="cat-btn px-3 py-1 rounded-full text-sm bg-blue-100 text-blue-700 hover:bg-blue-200 transition" data-cat="">All</button>
+                    <button onclick="filterCategory('Electronics')" class="cat-btn px-3 py-1 rounded-full text-sm bg-gray-100 text-gray-600 hover:bg-gray-200 transition" data-cat="Electronics">Electronics</button>
+                    <button onclick="filterCategory('Books')" class="cat-btn px-3 py-1 rounded-full text-sm bg-gray-100 text-gray-600 hover:bg-gray-200 transition" data-cat="Books">Books</button>
+                    <button onclick="filterCategory('Clothing')" class="cat-btn px-3 py-1 rounded-full text-sm bg-gray-100 text-gray-600 hover:bg-gray-200 transition" data-cat="Clothing">Clothing</button>
+                    <button onclick="filterCategory('Home')" class="cat-btn px-3 py-1 rounded-full text-sm bg-gray-100 text-gray-600 hover:bg-gray-200 transition" data-cat="Home">Home</button>
+                    <button onclick="filterCategory('Sports')" class="cat-btn px-3 py-1 rounded-full text-sm bg-gray-100 text-gray-600 hover:bg-gray-200 transition" data-cat="Sports">Sports</button>
+                </div>
+            </div>
+            <div id="productGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+                <!-- Products render here -->
+            </div>
+            <div id="loadingSkeleton" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+                <div class="skeleton rounded-xl h-64"></div>
+                <div class="skeleton rounded-xl h-64"></div>
+                <div class="skeleton rounded-xl h-64"></div>
+                <div class="skeleton rounded-xl h-64"></div>
+            </div>
+        </div>
+
+        <!-- Cart Sidebar -->
+        <div id="cartSidebar" class="hidden w-96 bg-white rounded-xl shadow-lg p-6 h-fit sticky top-20">
+            <h2 class="text-lg font-bold mb-4 flex items-center gap-2">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 3h2l.4 2M7 13h10l4-8H5.4"/></svg>
+                Shopping Cart
+            </h2>
+            <div id="cartItems" class="space-y-3 mb-4"></div>
+            <div id="cartEmpty" class="text-center py-8 text-gray-400">
+                <svg class="w-12 h-12 mx-auto mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 100 4 2 2 0 000-4z"/></svg>
+                <p>Your cart is empty</p>
+            </div>
+            <div id="cartFooter" class="hidden border-t pt-4">
+                <div class="flex justify-between font-bold text-lg mb-4">
+                    <span>Total</span>
+                    <span id="cartTotal">$0.00</span>
+                </div>
+                <button onclick="checkout()" id="checkoutBtn"
+                    class="w-full bg-blue-600 text-white py-3 rounded-lg font-semibold hover:bg-blue-700 transition flex items-center justify-center gap-2">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                    Checkout
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Order Confirmation Modal -->
+    <div id="orderModal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center">
+        <div class="bg-white rounded-2xl p-8 max-w-md mx-4 text-center">
+            <div id="orderSuccess" class="hidden">
+                <div class="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                    <svg class="w-8 h-8 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+                </div>
+                <h3 class="text-xl font-bold mb-2">Order Placed!</h3>
+                <p class="text-gray-600 mb-2">Your order has been confirmed.</p>
+                <p class="text-sm text-gray-400 mb-6" id="orderIdText"></p>
+                <button onclick="closeModal()" class="bg-blue-600 text-white px-6 py-2 rounded-lg hover:bg-blue-700 transition">Continue Shopping</button>
+            </div>
+            <div id="orderFailed" class="hidden">
+                <div class="w-16 h-16 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                    <svg class="w-8 h-8 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                </div>
+                <h3 class="text-xl font-bold mb-2">Order Failed</h3>
+                <p class="text-gray-600 mb-6" id="orderErrorText">Something went wrong.</p>
+                <button onclick="closeModal()" class="bg-gray-600 text-white px-6 py-2 rounded-lg hover:bg-gray-700 transition">Try Again</button>
+            </div>
+            <div id="orderProcessing">
+                <div class="w-16 h-16 border-4 border-blue-200 border-t-blue-600 rounded-full animate-spin mx-auto mb-4"></div>
+                <h3 class="text-xl font-bold mb-2">Processing Order...</h3>
+                <p class="text-gray-500">Connecting to payment service</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Container -->
+    <div id="toastContainer" class="fixed top-20 right-4 z-50 space-y-2"></div>
+
+    <script>
+    // ── Config ──────────────────────────────────────────────────
+    // In K8s, nginx proxies /api/* to the services.
+    // For local dev, change these to http://localhost:800x
+    const STORE_API   = '/api/store';
+    const CART_API    = '/api/cart';
+    const CHECKOUT_API= '/api/checkout';
+
+    const SESSION_ID  = localStorage.getItem('session_id') || crypto.randomUUID();
+    localStorage.setItem('session_id', SESSION_ID);
+
+    let allProducts = [];
+    let currentCategory = '';
+    let cartOpen = false;
+
+    // ── Products ────────────────────────────────────────────────
+    async function loadProducts() {
+        document.getElementById('loadingSkeleton').classList.remove('hidden');
+        document.getElementById('productGrid').innerHTML = '';
+        try {
+            const resp = await fetch(`${STORE_API}/products`);
+            if (!resp.ok) throw new Error(`Store API: ${resp.status}`);
+            allProducts = await resp.json();
+            renderProducts(allProducts);
+            clearError();
+        } catch (e) {
+            showError(`Cannot load products — ${e.message}`);
+        } finally {
+            document.getElementById('loadingSkeleton').classList.add('hidden');
+        }
+    }
+
+    async function searchProducts() {
+        const q = document.getElementById('searchInput').value.trim();
+        if (!q) { renderProducts(allProducts); return; }
+        try {
+            const resp = await fetch(`${STORE_API}/search?q=${encodeURIComponent(q)}`);
+            if (!resp.ok) throw new Error(`Search: ${resp.status}`);
+            const results = await resp.json();
+            renderProducts(results);
+            document.getElementById('pageTitle').textContent = `Search: "${q}" (${results.length})`;
+        } catch (e) { showError(`Search failed — ${e.message}`); }
+    }
+
+    document.getElementById('searchInput').addEventListener('keydown', e => { if (e.key === 'Enter') searchProducts(); });
+
+    function filterCategory(cat) {
+        currentCategory = cat;
+        document.querySelectorAll('.cat-btn').forEach(b => {
+            b.classList.toggle('bg-blue-100', b.dataset.cat === cat);
+            b.classList.toggle('text-blue-700', b.dataset.cat === cat);
+            b.classList.toggle('bg-gray-100', b.dataset.cat !== cat);
+            b.classList.toggle('text-gray-600', b.dataset.cat !== cat);
+        });
+        const filtered = cat ? allProducts.filter(p => p.category === cat) : allProducts;
+        renderProducts(filtered);
+        document.getElementById('pageTitle').textContent = cat || 'All Products';
+    }
+
+    const CATEGORY_EMOJI = { Electronics: '🔌', Books: '📚', Clothing: '👕', Home: '🏠', Sports: '⚽' };
+
+    function renderProducts(products) {
+        const grid = document.getElementById('productGrid');
+        if (!products.length) {
+            grid.innerHTML = '<p class="col-span-full text-center text-gray-400 py-12">No products found</p>';
+            return;
+        }
+        grid.innerHTML = products.map(p => `
+            <div class="bg-white rounded-xl shadow-sm hover:shadow-md transition border border-gray-100 overflow-hidden group">
+                <div class="h-40 bg-gradient-to-br from-gray-100 to-gray-200 flex items-center justify-center text-5xl">
+                    ${CATEGORY_EMOJI[p.category] || '📦'}
+                </div>
+                <div class="p-4">
+                    <span class="text-xs font-medium text-blue-600 bg-blue-50 px-2 py-0.5 rounded-full">${p.category}</span>
+                    <h3 class="font-semibold text-gray-900 mt-2 line-clamp-1">${p.name}</h3>
+                    <p class="text-sm text-gray-500 mt-1 line-clamp-2">${p.description}</p>
+                    <div class="flex items-center justify-between mt-3">
+                        <span class="text-lg font-bold text-gray-900">$${p.price.toFixed(2)}</span>
+                        <span class="text-xs text-gray-400">${p.stock} in stock</span>
+                    </div>
+                    <button onclick="addToCart(${p.id})"
+                        class="mt-3 w-full bg-blue-600 text-white py-2 rounded-lg text-sm font-medium hover:bg-blue-700 transition opacity-0 group-hover:opacity-100">
+                        Add to Cart
+                    </button>
+                </div>
+            </div>
+        `).join('');
+    }
+
+    // ── Cart ────────────────────────────────────────────────────
+    async function addToCart(productId) {
+        try {
+            const resp = await fetch(`${CART_API}/cart/${SESSION_ID}/add`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ product_id: productId, quantity: 1 })
+            });
+            if (!resp.ok) throw new Error(`Cart: ${resp.status}`);
+            const data = await resp.json();
+            showToast(`Added ${data.item.name}`, 'success');
+            await refreshCart();
+            if (!cartOpen) toggleCart();
+        } catch (e) { showToast(`Failed to add — ${e.message}`, 'error'); }
+    }
+
+    async function removeFromCart(productId) {
+        try {
+            await fetch(`${CART_API}/cart/${SESSION_ID}/remove/${productId}`, { method: 'DELETE' });
+            showToast('Item removed', 'info');
+            await refreshCart();
+        } catch (e) { showToast(`Remove failed — ${e.message}`, 'error'); }
+    }
+
+    async function refreshCart() {
+        try {
+            const resp = await fetch(`${CART_API}/cart/${SESSION_ID}`);
+            if (!resp.ok) throw new Error(`Cart: ${resp.status}`);
+            const cart = await resp.json();
+            renderCart(cart);
+        } catch (e) {
+            console.error('Cart refresh failed:', e);
+        }
+    }
+
+    function renderCart(cart) {
+        const badge = document.getElementById('cartBadge');
+        const items = document.getElementById('cartItems');
+        const empty = document.getElementById('cartEmpty');
+        const footer = document.getElementById('cartFooter');
+        const total = document.getElementById('cartTotal');
+
+        badge.textContent = cart.item_count;
+        badge.classList.toggle('hidden', cart.item_count === 0);
+        empty.classList.toggle('hidden', cart.item_count > 0);
+        footer.classList.toggle('hidden', cart.item_count === 0);
+        total.textContent = `$${cart.total.toFixed(2)}`;
+
+        items.innerHTML = cart.items.map(i => `
+            <div class="flex items-center gap-3 p-2 bg-gray-50 rounded-lg">
+                <div class="flex-1 min-w-0">
+                    <p class="font-medium text-sm truncate">${i.name}</p>
+                    <p class="text-xs text-gray-500">Qty: ${i.quantity} × $${i.price.toFixed(2)}</p>
+                </div>
+                <span class="font-semibold text-sm">$${(i.price * i.quantity).toFixed(2)}</span>
+                <button onclick="removeFromCart(${i.product_id})" class="text-red-400 hover:text-red-600 transition">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                </button>
+            </div>
+        `).join('');
+    }
+
+    function toggleCart() {
+        cartOpen = !cartOpen;
+        document.getElementById('cartSidebar').classList.toggle('hidden', !cartOpen);
+    }
+
+    // ── Checkout ────────────────────────────────────────────────
+    async function checkout() {
+        const modal = document.getElementById('orderModal');
+        const processing = document.getElementById('orderProcessing');
+        const success = document.getElementById('orderSuccess');
+        const failed = document.getElementById('orderFailed');
+
+        modal.classList.remove('hidden');
+        processing.classList.remove('hidden');
+        success.classList.add('hidden');
+        failed.classList.add('hidden');
+
+        try {
+            const resp = await fetch(`${CHECKOUT_API}/checkout`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ session_id: SESSION_ID, payment_method: 'credit_card' })
+            });
+            processing.classList.add('hidden');
+            if (resp.ok) {
+                const data = await resp.json();
+                document.getElementById('orderIdText').textContent = `Order ID: ${data.order_id}`;
+                success.classList.remove('hidden');
+                await refreshCart();
+            } else {
+                const err = await resp.json().catch(() => ({ detail: `HTTP ${resp.status}` }));
+                document.getElementById('orderErrorText').textContent = err.detail || JSON.stringify(err);
+                failed.classList.remove('hidden');
+            }
+        } catch (e) {
+            processing.classList.add('hidden');
+            document.getElementById('orderErrorText').textContent = e.message;
+            failed.classList.remove('hidden');
+        }
+    }
+
+    function closeModal() {
+        document.getElementById('orderModal').classList.add('hidden');
+    }
+
+    // ── Health Check ────────────────────────────────────────────
+    async function checkHealth() {
+        const indicator = document.getElementById('statusIndicator');
+        const services = [
+            { name: 'Store', url: `${STORE_API}/health` },
+            { name: 'Cart',  url: `${CART_API}/health` },
+            { name: 'Checkout', url: `${CHECKOUT_API}/health` },
+        ];
+        let allOk = true;
+        let failedServices = [];
+        for (const svc of services) {
+            try {
+                const r = await fetch(svc.url, { signal: AbortSignal.timeout(3000) });
+                if (!r.ok) { allOk = false; failedServices.push(svc.name); }
+            } catch { allOk = false; failedServices.push(svc.name); }
+        }
+        if (allOk) {
+            indicator.innerHTML = '<span class="w-2 h-2 rounded-full bg-green-400 animate-pulse"></span><span class="text-xs text-gray-300">All Systems OK</span>';
+        } else {
+            indicator.innerHTML = `<span class="w-2 h-2 rounded-full bg-red-400 animate-pulse"></span><span class="text-xs text-red-300">${failedServices.join(', ')} DOWN</span>`;
+        }
+    }
+
+    // ── Toast ───────────────────────────────────────────────────
+    function showToast(msg, type = 'info') {
+        const colors = { success: 'bg-green-500', error: 'bg-red-500', info: 'bg-blue-500' };
+        const container = document.getElementById('toastContainer');
+        const toast = document.createElement('div');
+        toast.className = `toast ${colors[type]} text-white px-4 py-2 rounded-lg shadow-lg text-sm`;
+        toast.textContent = msg;
+        container.appendChild(toast);
+        setTimeout(() => toast.remove(), 3000);
+    }
+
+    function showError(msg) {
+        document.getElementById('errorBanner').classList.remove('hidden');
+        document.getElementById('errorBannerText').textContent = msg;
+    }
+    function clearError() {
+        document.getElementById('errorBanner').classList.add('hidden');
+    }
+
+    // ── Init ────────────────────────────────────────────────────
+    loadProducts();
+    refreshCart();
+    checkHealth();
+    setInterval(checkHealth, 15000);
+    </script>
+</body>
+</html>

@@ -1,0 +1,68 @@
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: store-api
+  namespace: ecommerce
+  labels:
+    app: store-api
+    component: service
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: store-api
+  template:
+    metadata:
+      labels:
+        app: store-api
+        component: service
+    spec:
+      containers:
+        - name: store-api
+          image: sentinelos-lab/store-api:latest
+          imagePullPolicy: Never
+          ports:
+            - containerPort: 8001
+          env:
+            - name: DATABASE_URL
+              value: "postgresql://postgres:labpass@lab-pg:5432/ecommerce"
+            - name: LATENCY_MS
+              value: "0"
+            - name: ERROR_RATE
+              value: "0.0"
+            - name: FAIL_DB
+              value: "false"
+          resources:
+            requests:
+              memory: "32Mi"
+              cpu: "25m"
+            limits:
+              memory: "96Mi"
+              cpu: "150m"
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: 8001
+            initialDelaySeconds: 10
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8001
+            initialDelaySeconds: 15
+            periodSeconds: 10
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: store-api
+  namespace: ecommerce
+  labels:
+    app: store-api
+spec:
+  selector:
+    app: store-api
+  ports:
+    - port: 8001
+      targetPort: 8001

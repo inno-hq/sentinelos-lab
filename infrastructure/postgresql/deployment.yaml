@@ -1,0 +1,75 @@
+---
+# PostgreSQL Deployment for SentinelOS Lab
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: lab-pg
+  namespace: ecommerce
+  labels:
+    app: lab-pg
+    component: database
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: lab-pg
+  template:
+    metadata:
+      labels:
+        app: lab-pg
+        component: database
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:15-alpine
+          ports:
+            - containerPort: 5432
+          env:
+            - name: POSTGRES_USER
+              value: "postgres"
+            - name: POSTGRES_PASSWORD
+              value: "labpass"
+            - name: POSTGRES_DB
+              value: "ecommerce"
+          volumeMounts:
+            - name: seed-data
+              mountPath: /docker-entrypoint-initdb.d
+            - name: pg-data
+              mountPath: /var/lib/postgresql/data
+          resources:
+            requests:
+              memory: "128Mi"
+              cpu: "100m"
+            limits:
+              memory: "256Mi"
+              cpu: "300m"
+          readinessProbe:
+            exec:
+              command: ["pg_isready", "-U", "postgres"]
+            initialDelaySeconds: 5
+            periodSeconds: 5
+          livenessProbe:
+            exec:
+              command: ["pg_isready", "-U", "postgres"]
+            initialDelaySeconds: 15
+            periodSeconds: 10
+      volumes:
+        - name: seed-data
+          configMap:
+            name: pg-seed-data
+        - name: pg-data
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: lab-pg
+  namespace: ecommerce
+  labels:
+    app: lab-pg
+spec:
+  selector:
+    app: lab-pg
+  ports:
+    - port: 5432
+      targetPort: 5432

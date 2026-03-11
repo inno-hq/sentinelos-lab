@@ -1,0 +1,58 @@
+---
+# Redis Deployment for SentinelOS Lab
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: lab-redis
+  namespace: ecommerce
+  labels:
+    app: lab-redis
+    component: cache
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: lab-redis
+  template:
+    metadata:
+      labels:
+        app: lab-redis
+        component: cache
+    spec:
+      containers:
+        - name: redis
+          image: redis:7-alpine
+          ports:
+            - containerPort: 6379
+          args: ["--maxmemory", "48mb", "--maxmemory-policy", "allkeys-lru"]
+          resources:
+            requests:
+              memory: "32Mi"
+              cpu: "50m"
+            limits:
+              memory: "64Mi"
+              cpu: "150m"
+          readinessProbe:
+            exec:
+              command: ["redis-cli", "ping"]
+            initialDelaySeconds: 3
+            periodSeconds: 5
+          livenessProbe:
+            exec:
+              command: ["redis-cli", "ping"]
+            initialDelaySeconds: 10
+            periodSeconds: 10
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: lab-redis
+  namespace: ecommerce
+  labels:
+    app: lab-redis
+spec:
+  selector:
+    app: lab-redis
+  ports:
+    - port: 6379
+      targetPort: 6379

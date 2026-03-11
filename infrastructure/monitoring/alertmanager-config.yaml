@@ -1,0 +1,46 @@
+---
+# Alertmanager ConfigMap — Routes alerts to SentinelOS
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: alertmanager-config
+  namespace: monitoring
+data:
+  alertmanager.yml: |
+    global:
+      resolve_timeout: 5m
+
+    route:
+      group_by: ['alertname', 'service']
+      group_wait: 10s
+      group_interval: 30s
+      repeat_interval: 1h
+      receiver: sentinelos-webhook
+      routes:
+        - match:
+            severity: critical
+          receiver: sentinelos-webhook
+          group_wait: 5s
+        - match:
+            severity: warning
+          receiver: sentinelos-webhook
+          group_wait: 15s
+
+    receivers:
+      - name: sentinelos-webhook
+        webhook_configs:
+          # SentinelOS PagerDuty-compatible webhook endpoint
+          # In minikube, the sentinelos namespace service is reachable cross-namespace
+          - url: 'http://sentinelos-api.sentinelos.svc.cluster.local:8000/ingest/pagerduty/webhook'
+            send_resolved: true
+            http_config:
+              basic_auth:
+                username: sentinel
+                password: sentinel
+
+    inhibit_rules:
+      - source_match:
+          severity: critical
+        target_match:
+          severity: warning
+        equal: ['service']

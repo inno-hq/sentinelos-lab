@@ -1,0 +1,150 @@
+---
+# Prometheus ConfigMap — Scrape config + Alert rules
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: prometheus-config
+  namespace: monitoring
+data:
+  prometheus.yml: |
+    global:
+      scrape_interval: 15s
+      evaluation_interval: 15s
+
+    rule_files:
+      - /etc/prometheus/rules/*.yml
+
+    alerting:
+      alertmanagers:
+        - static_configs:
+            - targets: ['alertmanager:9093']
+
+    scrape_configs:
+      # ── E-Commerce Services ──────────────────────────────────
+      - job_name: 'store-api'
+        static_configs:
+          - targets: ['store-api.ecommerce.svc.cluster.local:8001']
+        metrics_path: /metrics
+
+      - job_name: 'cart-service'
+        static_configs:
+          - targets: ['cart-service.ecommerce.svc.cluster.local:8002']
+        metrics_path: /metrics
+
+      - job_name: 'checkout-service'
+        static_configs:
+          - targets: ['checkout-service.ecommerce.svc.cluster.local:8003']
+        metrics_path: /metrics
+
+      - job_name: 'payment-service'
+        static_configs:
+          - targets: ['payment-service.ecommerce.svc.cluster.local:8004']
+        metrics_path: /metrics
+
+      # ── Infrastructure ───────────────────────────────────────
+      - job_name: 'redpanda'
+        static_configs:
+          - targets: ['lab-redpanda.ecommerce.svc.cluster.local:9644']
+        metrics_path: /public_metrics
+
+      # ── Self-monitoring ──────────────────────────────────────
+      - job_name: 'prometheus'
+        static_configs:
+          - targets: ['localhost:9090']
+
+  alerts.yml: |
+    groups:
+      - name: ecommerce-service-health
+        rules:
+          - alert: ServiceDown
+            expr: up == 0
+            for: 30s
+            labels:
+              severity: critical
+            annotations:
+              summary: "{{ $labels.job }} is DOWN"
+              description: "{{ $labels.job }} has been unreachable for 30 seconds"
+
+          - alert: HighErrorRate
+            expr: |
+              (
+                sum(rate(http_requests_total{status="500"}[2m])) by (service)
+                /
+                sum(rate(http_requests_total[2m])) by (service)
+              ) > 0.05
+            for: 1m
+            labels:
+              severity: warning
+            annotations:
+              summary: "High error rate on {{ $labels.service }}"
+              description: "{{ $labels.service }} error rate is {{ $value | humanizePercentage }}"
+
+          - alert: HighLatency
+            expr: |
+              histogram_quantile(0.95,
+                sum(rate(http_request_duration_seconds_bucket[5m])) by (le, service)
+              ) > 2.0
+            for: 2m
+            labels:
+              severity: warning
+            annotations:
+              summary: "High p95 latency on {{ $labels.service }}"
+              description: "{{ $labels.service }} p95 latency is {{ $value }}s"
+
+          - alert: DatabaseConnectionFailure
+            expr: db_active_connections == 0
+            for: 30s
+            labels:
+              severity: critical
+            annotations:
+              summary: "Database connections lost for {{ $labels.service }}"
+              description: "{{ $labels.service }} has zero active DB connections"
+
+      - name: ecommerce-business
+        rules:
+          - alert: PaymentFailureSpike
+            expr: |
+              (
+                sum(rate(payment_processed_total{status="declined"}[5m]))
+                /
+                sum(rate(payment_processed_total[5m]))
+              ) > 0.20
+            for: 2m
+            labels:
+              severity: critical
+            annotations:
+              summary: "Payment failure rate above 20%"
+              description: "{{ $value | humanizePercentage }} of payments are being declined"
+
+          - alert: CheckoutOrderFailures
+            expr: |
+              sum(rate(checkout_orders_total{status="payment_failed"}[5m])) > 0.5
+            for: 1m
+            labels:
+              severity: warning
+            annotations:
+              summary: "Checkout failures increasing"
+              description: "Order failures at {{ $value }} per second"
+---
+# Prometheus Rules ConfigMap (mounted at /etc/prometheus/rules/)
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: prometheus-rules
+  namespace: monitoring
+data:
+  alerts.yml: |
+    groups:
+      - name: recording-rules
+        rules:
+          - record: job:http_requests_total:rate5m
+            expr: sum(rate(http_requests_total[5m])) by (job, service)
+
+          - record: job:http_request_duration_seconds:p95
+            expr: histogram_quantile(0.95, sum(rate(http_request_duration_seconds_bucket[5m])) by (le, job))
+
+          - record: service:error_rate:ratio
+            expr: |
+              sum(rate(http_requests_total{status="500"}[5m])) by (service)
+              /
+              sum(rate(http_requests_total[5m])) by (service)
