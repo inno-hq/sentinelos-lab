@@ -1,4 +1,4 @@
-.PHONY: up down build status chaos-on chaos-off logs heal-all clean help port-forward port-forward-stop
+.PHONY: up down build status chaos-on chaos-off logs heal-all clean help port-forward port-forward-stop wire-plugins wire-plugins-stop wire-plugins-status
 
 PROFILE ?= sentinelos-lab
 
@@ -88,6 +88,39 @@ port-forward: ## Start all port-forwards in background (Grafana, Prometheus, Sen
 port-forward-stop: ## Kill all kubectl port-forward processes
 	@pkill -f "kubectl.*port-forward" 2>/dev/null || true
 	@echo "🛑 All port-forwards stopped"
+
+wire-plugins: ## Port-forward infra services + start all 5 production plugins
+	@bash scripts/start-plugins.sh
+
+wire-plugins-stop: ## Stop all plugin processes and infra port-forwards
+	@bash scripts/stop-plugins.sh
+
+wire-plugins-status: ## Show which plugin ports are listening
+	@echo "── Plugin gRPC ports ──────────────────────────────────"
+	@for port in 50053 50054 50055 50056 50057; do \
+		name=""; \
+		case $$port in \
+			50053) name="kubernetes-plugin";; \
+			50054) name="prometheus-plugin";; \
+			50055) name="postgresql-plugin";; \
+			50056) name="redis-plugin";; \
+			50057) name="kafka-plugin";; \
+		esac; \
+		if lsof -iTCP:$$port -sTCP:LISTEN &>/dev/null 2>&1; then \
+			echo "  ✅ $$name :$$port  LISTENING"; \
+		else \
+			echo "  ❌ $$name :$$port  NOT running"; \
+		fi; \
+	done
+	@echo ""
+	@echo "── Infra port-forwards ────────────────────────────────"
+	@for port in 5432 6379 9092 9644 9090; do \
+		if lsof -iTCP:$$port -sTCP:LISTEN &>/dev/null 2>&1; then \
+			echo "  ✅ :$$port  LISTENING"; \
+		else \
+			echo "  ❌ :$$port  NOT forwarded"; \
+		fi; \
+	done
 
 clean: ## Remove all sentinelos-lab Docker images from minikube
 	@eval $$(minikube -p $(PROFILE) docker-env) && \
