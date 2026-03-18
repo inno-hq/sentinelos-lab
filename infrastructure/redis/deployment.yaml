@@ -42,6 +42,21 @@ spec:
               command: ["redis-cli", "ping"]
             initialDelaySeconds: 10
             periodSeconds: 10
+        - name: redis-exporter
+          image: oliver006/redis_exporter:v1.67.0-alpine
+          ports:
+            - containerPort: 9121
+              name: metrics
+          env:
+            - name: REDIS_ADDR
+              value: "redis://localhost:6379"
+          resources:
+            requests:
+              memory: "16Mi"
+              cpu: "10m"
+            limits:
+              memory: "32Mi"
+              cpu: "50m"
 ---
 apiVersion: v1
 kind: Service
@@ -56,3 +71,7 @@ spec:
   ports:
     - port: 6379
       targetPort: 6379
+      name: redis
+    - port: 9121
+      targetPort: 9121
+      name: metrics

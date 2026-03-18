@@ -193,10 +193,11 @@ data:
           "gridPos": { "h": 8, "w": 12, "x": 0, "y": 16 },
           "targets": [
             {
-              "expr": "sum(rate(kafka_messages_published_total{status=\"error\"}[2m])) by (topic)",
-              "legendFormat": "errors: {{ topic }}"
+              "expr": "clamp_min(sum(redpanda_kafka_records_produced_total) - sum(redpanda_kafka_records_fetched_total), 0)",
+              "legendFormat": "unconsumed messages"
             }
-          ]
+          ],
+          "fieldConfig": { "defaults": { "unit": "short" } }
         },
         {
           "title": "Order Funnel",
@@ -239,7 +240,8 @@ data:
           "type": "stat",
           "gridPos": { "h": 6, "w": 8, "x": 8, "y": 0 },
           "targets": [
-            { "expr": "redis_memory_used_bytes", "legendFormat": "used" }
+            { "expr": "redis_memory_used_bytes{instance=\"lab-redis.ecommerce.svc.cluster.local:9121\"}", "legendFormat": "used" },
+            { "expr": "redis_memory_max_bytes{instance=\"lab-redis.ecommerce.svc.cluster.local:9121\"}", "legendFormat": "max" }
           ],
           "fieldConfig": { "defaults": { "unit": "bytes" } }
         },

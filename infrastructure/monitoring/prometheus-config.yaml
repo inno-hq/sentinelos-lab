@@ -47,6 +47,11 @@ data:
           - targets: ['lab-redpanda.ecommerce.svc.cluster.local:9644']
         metrics_path: /public_metrics
 
+      - job_name: 'redis-exporter'
+        static_configs:
+          - targets: ['lab-redis.ecommerce.svc.cluster.local:9121']
+        metrics_path: /metrics
+
       # ── Self-monitoring ──────────────────────────────────────
       - job_name: 'prometheus'
         static_configs:
